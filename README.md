@@ -1,8 +1,10 @@
 # redpost-mcp
 
-RedPost 주문을 Claude Code 안에서 등록·조회·취소하는 MCP 플러그인.
+RedPost 주문을 AI 에이전트에서 등록·조회·취소하는 MCP 연결.
 
-서버 구현은 RedPost backend 안에 있고 이 플러그인은 **연결 설정만** 담는다.
+서버 구현은 RedPost backend 안에 있고 이 폴더는 **Claude Code 플러그인 형식의 연결 설정만**
+담는다. **연결의 본체는 MCP 서버 하나**(Streamable HTTP + `Authorization: Bearer`)이므로
+Claude Code 가 아니어도 MCP 를 지원하는 도구면 무엇이든 붙는다 — 아래 "다른 도구에서 쓰기".
 
 > 이 폴더는 RedPost 저장소의 `plugins/redpost-mcp` 가 정본이고,
 > 배포용 공개 저장소 <https://github.com/rhji0202/redpost-plugin> 로 미러된다.
@@ -15,7 +17,7 @@ RedPost 주문을 Claude Code 안에서 등록·조회·취소하는 MCP 플러�
 |---|---|---|
 | `get_order_options` | 물류센터 목록. `warehouse` 를 주면 그 센터에서 **유효한** 물류방식·부가서비스까지 | `catalog:read` |
 | `create_order` | 주문 등록 | `order:write` |
-| `get_order` · `list_orders` | 주문 단건·목록 조회 | `order:read` |
+| `get_order` · `list_orders` | 주문 단건·목록 조회 — **배송현황과 같은 묶음**(상품·중국송장·실사이미지·한국 운송장·BL번호·금액·청구비용·수취인·부가서비스·검수결과) | `order:read` |
 | `cancel_order` | 견적(`quote`) 단계 주문 취소 | `order:cancel` |
 | `get_inventory` | 보유 재고 조회(가용 수량 1 이상만) | `inventory:read` |
 | `list_addresses` | 저장된 수취인(주소록) 조회. 기본 배송지가 맨 앞 | `address:read` |
@@ -76,6 +78,29 @@ claude plugin install redpost-mcp@redpost --scope user \
 ```bash
 claude --plugin-dir <이 폴더>
 ```
+
+## 다른 도구에서 쓰기
+
+플러그인 형식은 도구마다 달라서 이 폴더는 **Claude Code 전용**이다. 다른 도구는 MCP 서버를
+직접 등록한다 — 값은 같고 적는 문법만 다르다.
+
+| 항목 | 값 |
+|---|---|
+| 서버 주소 | `<API 호스트>/mcp` |
+| 전송 방식 | Streamable HTTP |
+| 인증 헤더 | `Authorization: Bearer rk_live_...` |
+
+| 도구 | 등록 방법 |
+|---|---|
+| **Claude Code** | 위 플러그인(권장) 또는 `claude mcp add --transport http redpost <MCP주소> --scope user --header "Authorization: Bearer <키>"` |
+| **Codex CLI** | `codex mcp add redpost --url <MCP주소> --bearer-token-env-var REDPOST_API_KEY` — 키를 **환경변수 이름으로** 받는다(그 변수가 없으면 연결되지 않는다) |
+| **Hermes Agent** | `~/.hermes/config.yaml` 의 `mcp_servers.redpost` 에 `url` + `headers.Authorization`. `${VAR}` 확장을 지원하므로 키는 `~/.hermes/.env` 에 두고, 고친 뒤 `/reload-mcp` |
+| **OpenClaw** | `openclaw mcp set redpost '{"url":"<MCP주소>","transport":"streamable-http","headers":{"Authorization":"Bearer <키>"}}'` — **`transport` 를 빼면 SSE 로 붙어 실패**하고, 헤더에서 환경변수를 확장하지 않아 키를 그대로 적어야 한다 |
+| Claude Desktop · Cursor 등 | 설정 파일의 MCP 서버 목록에 `url` + `headers` (도구에 따라 최상위 키가 `mcpServers`/`servers`, URL 키가 `url`/`httpUrl`) |
+
+**고객에게는 이 표를 직접 주지 않는다.** 관리자 화면의 *설치안내 공유링크* 가 고객의 키와 실제
+API 주소를 넣은 안내문을 만들어 준다 — 도구별 절의 정본은 `web/lib/mcpClients.ts` 이고, 도구를
+늘리려면 그 배열에 항목 하나를 더한다.
 
 ## 서버 쪽 준비
 
