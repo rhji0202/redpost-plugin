@@ -16,10 +16,10 @@ Claude Code 가 아니어도 MCP 를 지원하는 도구면 무엇이든 붙는�
 | 도구 | 하는 일 | 필요 권한 |
 |---|---|---|
 | `get_order_options` | 물류센터 목록. `warehouse` 를 주면 그 센터에서 **유효한** 물류방식·부가서비스까지 | `catalog:read` |
-| `create_order` | 주문 등록 | `order:write` |
+| `create_order` | 주문 등록. 재고 출고 상품은 `{stock_no, quantity}` 만 보낸다 | `order:write` |
 | `get_order` · `list_orders` | 주문 단건·목록 조회 — **배송현황과 같은 묶음**(상품·중국송장·실사이미지·한국 운송장·BL번호·금액·청구비용·수취인·부가서비스·검수결과) | `order:read` |
 | `cancel_order` | 견적(`quote`) 단계 주문 취소 | `order:cancel` |
-| `get_inventory` | 보유 재고 조회(가용 수량 1 이상만) | `inventory:read` |
+| `get_inventory` | 보유 재고 조회(가용 수량 1 이상만). 출고에 쓸 `stock_no`·`warehouse` 를 준다 | `inventory:read` |
 | `list_addresses` | 저장된 수취인(주소록) 조회. 기본 배송지가 맨 앞 | `address:read` |
 
 **권한이 없는 도구는 목록에 아예 나타나지 않는다** — 서버가 키 스코프로 `tools/list` 를 거른다.
