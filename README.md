@@ -1,6 +1,6 @@
 # redpost-mcp
 
-RedPost 주문을 AI 에이전트에서 등록·조회·취소하는 MCP 연결.
+RedPost 주문을 AI 에이전트에서 등록·조회·변경·취소하는 MCP 연결.
 
 서버 구현은 RedPost backend 안에 있고 이 폴더는 **Claude Code 플러그인 형식의 연결 설정만**
 담는다. **연결의 본체는 MCP 서버 하나**(Streamable HTTP + `Authorization: Bearer`)이므로
@@ -11,7 +11,7 @@ Claude Code 가 아니어도 MCP 를 지원하는 도구면 무엇이든 붙는�
 > **편집은 정본에서** 하고 `node scripts/publish-plugin.mjs` 로 반영한다.
 > 사내 명세는 `docs/specs/10-channel-3pl.md` §4.7 · `docs/decisions/mcp-order-registration.md`.
 
-## 도구 (7종)
+## 도구 (12종)
 
 | 도구 | 하는 일 | 필요 권한 |
 |---|---|---|
@@ -19,8 +19,11 @@ Claude Code 가 아니어도 MCP 를 지원하는 도구면 무엇이든 붙는�
 | `create_order` | 주문 등록. 재고 출고 상품은 `{stock_no, quantity}` 만 보낸다 | `order:write` |
 | `get_order` · `list_orders` | 주문 단건·목록 조회 — **배송현황과 같은 묶음**(상품·중국송장·실사이미지·한국 운송장·BL번호·금액·청구비용·수취인·부가서비스·검수결과) | `order:read` |
 | `cancel_order` | 견적(`quote`) 단계 주문 취소 | `order:cancel` |
-| `get_inventory` | 보유 재고 조회(가용 수량 1 이상만). 출고에 쓸 `stock_no`·`warehouse` 를 준다 | `inventory:read` |
+| `get_inventory` | 보유 재고 조회(가용 수량 1 이상만). 출고에 쓸 `stock_no`·`warehouse` 와 고객 바코드(`product_barcode`)·색상·사이즈(`color_ko`·`color_cn`·`size_ko`·`size_cn`)를 준다 — 값이 없으면 `null` | `inventory:read` |
 | `list_addresses` | 저장된 수취인(주소록) 조회. 기본 배송지가 맨 앞 | `address:read` |
+| `list_coupang_centers` | 쿠팡 입고센터 조회. `center_name` 을 국내 쿠팡출고 주문의 `coupang_center` 에 넣는다 | `catalog:read` |
+| `update_cj_waybills` · `update_shipment_numbers` · `update_milkrun_waybills` | 박스별 고객 CJ 송장 · 쿠팡 쉽먼트 번호 · 밀크런 송장을 넣거나 바꾼다(빈 문자열이면 지운다). 출고완료 뒤에는 바꿀 수 없다 | `order:write` |
+| `change_scheduled_outbound_date` | 지정일출고 주문의 출고예정일 변경(포장 시작 전) | `order:write` |
 
 **권한이 없는 도구는 목록에 아예 나타나지 않는다** — 서버가 키 스코프로 `tools/list` 를 거른다.
 도구가 보이지 않으면 키 권한을 먼저 확인한다.
@@ -111,7 +114,8 @@ API 주소를 넣은 안내문을 만들어 준다 — 도구별 절의 정본�
 
 - **금액을 알려주지 않는다.** 부가서비스 단가는 등급·수량에 따라 달라져 목록 시점에 확정할 수 없다.
   금액의 정본은 견적·청구다.
-- **1688 에 실제 발주하지 않는다.** 구조적으로 막혀 있다.
-- **배송대행·결제대행으로 등록하면** 우리가 발주하지 않으므로 오더번호 없는 주문서만 남는다 —
-  단가·송장 동기화·취소가 동작하지 않는다.
+- **1688 결제는 하지 않는다.** 배송대행·결제대행에서 `alibaba_order_mode` 를 `RP_CREATE` 로 보내면
+  고객의 1688 계정에 **미결제 주문**을 만들고 결제 주소(`alipay_url`)를 돌려준다. 결제는 고객이 한다.
+- **배송대행·결제대행을 오더번호도 `RP_CREATE` 도 없이 등록하면** 1688 주문이 연결되지 않은 주문서만
+  남는다 — 단가·송장 동기화·취소가 동작하지 않는다.
 - 키가 유출되면 관리자에게 **폐기**를 요청한다. 그 키로 들어온 주문은 관리자가 추적할 수 있다.
